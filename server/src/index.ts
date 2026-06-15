@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import http from 'http';
-import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import { createSocketServer } from './socket/index.js';
@@ -29,6 +28,7 @@ function validateEnv() {
 
 async function main() {
   validateEnv();
+
   // ─── Verify DB connectivity ──────────────────────────────────────────────
   try {
     await prisma.$connect();
@@ -43,7 +43,7 @@ async function main() {
 
   app.use(
     cors({
-      origin: IS_PROD ? true : CLIENT_ORIGIN, // In prod, same-origin — allow all
+      origin: IS_PROD ? CLIENT_ORIGIN : CLIENT_ORIGIN,
       methods: ['GET', 'POST', 'OPTIONS'],
       allowedHeaders: ['Content-Type'],
     }),
@@ -57,16 +57,6 @@ async function main() {
 
   // AI routes
   app.use('/api/ai', aiRouter);
-
-  // Serve built React client in production
-  if (IS_PROD) {
-    const clientDist = path.resolve('../client/dist');
-    app.use(express.static(clientDist));
-    // SPA fallback — serve index.html for all non-API routes
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(clientDist, 'index.html'));
-    });
-  }
 
   // Global error handler (must be last)
   app.use(errorHandler);
