@@ -6,8 +6,6 @@ import type {
   ChatError,
 } from '../types/index.ts';
 
-// ─── Socket event maps ────────────────────────────────────────────────────────
-
 interface ServerToClientEvents {
   'chat:history': (payload: HistoryPayload) => void;
   'chat:message': (message: Message) => void;
@@ -23,9 +21,16 @@ interface ClientToServerEvents {
 
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL ?? 'http://localhost:4000';
+// Priority order:
+// 1. VITE_SERVER_URL env var (explicit override, works everywhere)
+// 2. In dev (localhost): always use port 4000 directly
+// 3. In production without env var: same origin (only works if client+server are on same host)
+const SERVER_URL =
+  import.meta.env.VITE_SERVER_URL ||
+  (import.meta.env.DEV
+    ? 'http://localhost:4000'
+    : window.location.origin);
 
-// Singleton socket — autoConnect: false so we control when connection happens
 export const socket: AppSocket = io(SERVER_URL, {
   autoConnect: false,
   reconnection: true,

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import http from 'http';
+import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import { createSocketServer } from './socket/index.js';
@@ -9,6 +10,7 @@ import prisma from './lib/prisma.js';
 
 const PORT = parseInt(process.env.PORT ?? '4000', 10);
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173';
+const IS_PROD = process.env.NODE_ENV === 'production';
 
 // ─── Validate required env vars early (after dotenv loads) ──────────────────
 function validateEnv() {
@@ -41,7 +43,7 @@ async function main() {
 
   app.use(
     cors({
-      origin: CLIENT_ORIGIN,
+      origin: IS_PROD ? true : CLIENT_ORIGIN, // In prod, same-origin — allow all
       methods: ['GET', 'POST', 'OPTIONS'],
       allowedHeaders: ['Content-Type'],
     }),
@@ -55,6 +57,16 @@ async function main() {
 
   // AI routes
   app.use('/api/ai', aiRouter);
+
+  // Serve built React client in production
+  if (IS_PROD) {
+    const clientDist = path.resolve('../client/dist');
+    app.use(express.static(clientDist));
+    // SPA fallback — serve index.html for all non-API routes
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(clientDist, 'index.html'));
+    });
+  }
 
   // Global error handler (must be last)
   app.use(errorHandler);

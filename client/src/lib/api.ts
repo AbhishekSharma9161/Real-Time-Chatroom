@@ -1,6 +1,10 @@
 import type { SearchResponse } from '../types/index.ts';
 
-const BASE = import.meta.env.VITE_SERVER_URL ? `${import.meta.env.VITE_SERVER_URL}/api` : '/api';
+// Use explicit env var, or same origin (for single-service deployments)
+// In local dev, Vite proxy forwards /api → localhost:4000
+const BASE = import.meta.env.VITE_SERVER_URL
+  ? `${import.meta.env.VITE_SERVER_URL}/api`
+  : '/api';
 
 /**
  * Fetch a streaming AI summary. Returns a ReadableStream<string>.

@@ -10,13 +10,13 @@ export default function App() {
   const [hasJoined, setHasJoined] = useState(false);
 
   const { connectionStatus, userCount, joinChat, sendMessage } = useSocket(
-    // onJoinError
+    // onJoinError — reset back to join screen with error message
     (msg) => {
       setJoinError(msg);
       setNickname(null);
       setHasJoined(false);
     },
-    // onJoinSuccess — server confirmed join via chat:history
+    // onJoinSuccess — server confirmed via chat:history
     () => {
       setHasJoined(true);
     },
@@ -35,12 +35,21 @@ export default function App() {
     setHasJoined(false);
   }, []);
 
-  if (!nickname || !hasJoined) {
+  // Show join screen if: no nickname set, or joined but then disconnected
+  const showJoinScreen = !nickname || !hasJoined;
+
+  // Show spinner while: nickname submitted but server hasn't confirmed yet
+  const isConnecting =
+    !!nickname &&
+    !hasJoined &&
+    connectionStatus !== 'disconnected';
+
+  if (showJoinScreen) {
     return (
       <JoinScreen
         onJoin={handleJoin}
         error={joinError}
-        isConnecting={!!nickname && !hasJoined && connectionStatus !== 'disconnected'}
+        isConnecting={isConnecting}
       />
     );
   }

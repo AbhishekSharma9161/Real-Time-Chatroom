@@ -1,12 +1,15 @@
-import { MessageType } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import type { Message } from '../types/index.js';
+
+// Use string literals instead of importing from @prisma/client
+// (the generated client may not exist at compile time on CI)
+type DBMessageType = 'USER' | 'SYSTEM';
 
 function toMessage(raw: {
   id: string;
   nickname: string;
   text: string;
-  type: MessageType;
+  type: string;
   createdAt: Date;
 }): Message {
   return {
@@ -23,17 +26,10 @@ function toMessage(raw: {
  */
 export async function getHistory(limit: number): Promise<Message[]> {
   const rows = await prisma.message.findMany({
-    orderBy: { createdAt: 'asc' },
-    take: -limit, // last N rows when sorted ascending
-    // Prisma doesn't support LIMIT with ASC directly for "last N",
-    // so we use a subquery workaround below
-  });
-  // Workaround: fetch last N by using DESC then reversing
-  const descRows = await prisma.message.findMany({
     orderBy: { createdAt: 'desc' },
     take: limit,
   });
-  return descRows.reverse().map(toMessage);
+  return rows.reverse().map(toMessage);
 }
 
 /**
@@ -42,7 +38,7 @@ export async function getHistory(limit: number): Promise<Message[]> {
 export async function saveMessage(
   nickname: string,
   text: string,
-  type: MessageType = 'USER',
+  type: DBMessageType = 'USER',
 ): Promise<Message> {
   const row = await prisma.message.create({
     data: { nickname, text, type },
@@ -71,7 +67,7 @@ export async function getMessagesForAI(limit: number): Promise<
 }
 
 /**
- * Fetch last `limit` user messages including their IDs for search enrichment.
+ * Fetch last `limit` user messages for search enrichment.
  */
 export async function getMessagesForSearch(limit: number): Promise<Message[]> {
   const rows = await prisma.message.findMany({

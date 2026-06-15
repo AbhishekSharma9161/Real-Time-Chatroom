@@ -1,5 +1,4 @@
 import type { Server, Socket } from 'socket.io';
-import { MessageType } from '@prisma/client';
 import { saveMessage, getHistory } from '../services/messageService.js';
 import type {
   ServerToClientEvents,
@@ -60,10 +59,12 @@ export function registerHandlers(
 
       const nickname = raw.trim();
 
-      // Check for duplicate nickname across active sockets
-      const existingNicknames = Array.from(userMap.values()).map((n) =>
-        n.toLowerCase(),
-      );
+      // Check for duplicate nickname — but allow the same socket to rejoin
+      // (handles page refresh / reconnect with same nickname)
+      const existingNicknames = Array.from(userMap.entries())
+        .filter(([sid]) => sid !== socket.id)
+        .map(([, n]) => n.toLowerCase());
+
       if (existingNicknames.includes(nickname.toLowerCase())) {
         socket.emit('chat:error', {
           code: 'NICKNAME_TAKEN',
@@ -84,7 +85,7 @@ export function registerHandlers(
       const systemMsg = await saveMessage(
         'System',
         `${nickname} has joined the room`,
-        MessageType.SYSTEM,
+        'SYSTEM',
       );
       io.emit('chat:system', systemMsg);
 
@@ -140,7 +141,7 @@ export function registerHandlers(
         return;
       }
 
-      const message = await saveMessage(nickname, text.trim(), MessageType.USER);
+      const message = await saveMessage(nickname, text.trim(), 'USER');
       io.emit('chat:message', message);
     } catch (err) {
       console.error('[socket:message] error:', err);
@@ -162,7 +163,7 @@ export function registerHandlers(
         const systemMsg = await saveMessage(
           'System',
           `${nickname} has left the room`,
-          MessageType.SYSTEM,
+          'SYSTEM',
         );
         io.emit('chat:system', systemMsg);
       } catch (err) {

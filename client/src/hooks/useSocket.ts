@@ -9,6 +9,8 @@ interface UseSocketReturn {
   sendMessage: (text: string) => void;
 }
 
+const JOIN_TIMEOUT_MS = 8000; // give up waiting for chat:history after 8s
+
 export function useSocket(
   onJoinError: (msg: string) => void,
   onJoinSuccess?: () => void,
@@ -19,10 +21,20 @@ export function useSocket(
 
   const onJoinErrorRef = useRef(onJoinError);
   const onJoinSuccessRef = useRef(onJoinSuccess);
+  const joinTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isJoiningRef = useRef(false); // true only between joinChat() and onHistory()
+
   useEffect(() => {
     onJoinErrorRef.current = onJoinError;
     onJoinSuccessRef.current = onJoinSuccess;
   });
+
+  function clearJoinTimeout() {
+    if (joinTimeoutRef.current) {
+      clearTimeout(joinTimeoutRef.current);
+      joinTimeoutRef.current = null;
+    }
+  }
 
   useEffect(() => {
     function onConnect() {
@@ -31,10 +43,21 @@ export function useSocket(
 
     function onDisconnect() {
       setConnectionStatus('disconnected');
+      clearJoinTimeout();
+      // Only surface error if we were actively waiting for join confirmation
+      if (isJoiningRef.current) {
+        isJoiningRef.current = false;
+        onJoinErrorRef.current('Connection lost. Please try again.');
+      }
     }
 
     function onConnectError() {
       setConnectionStatus('reconnecting');
+      clearJoinTimeout();
+      if (isJoiningRef.current) {
+        isJoiningRef.current = false;
+        onJoinErrorRef.current('Could not connect to the server. Is the backend running?');
+      }
     }
 
     function onReconnecting() {
@@ -49,13 +72,21 @@ export function useSocket(
       setUserCount(count);
     }
 
-    // chat:history fires only after a successful join — use it as join confirmation
+    // chat:history fires only after a successful join — use as join confirmation
     function onHistory() {
+      clearJoinTimeout();
+      isJoiningRef.current = false;
       onJoinSuccessRef.current?.();
     }
 
     function onChatError({ code, message }: { code: string; message: string }) {
-      if (code === 'NICKNAME_TAKEN' || code === 'NICKNAME_INVALID') {
+      clearJoinTimeout();
+      isJoiningRef.current = false;
+      if (
+        code === 'NICKNAME_TAKEN' ||
+        code === 'NICKNAME_INVALID' ||
+        code === 'SERVER_ERROR'
+      ) {
         onJoinErrorRef.current(message);
       }
     }
@@ -70,6 +101,7 @@ export function useSocket(
     socket.on('chat:error', onChatError);
 
     return () => {
+      clearJoinTimeout();
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);
@@ -79,10 +111,21 @@ export function useSocket(
       socket.off('chat:history', onHistory);
       socket.off('chat:error', onChatError);
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const joinChat = useCallback((nickname: string) => {
     setConnectionStatus('connecting');
+    clearJoinTimeout();
+    isJoiningRef.current = true;
+
+    joinTimeoutRef.current = setTimeout(() => {
+      isJoiningRef.current = false;
+      socket.disconnect();
+      onJoinErrorRef.current(
+        'Server did not respond in time. Make sure the backend is running.',
+      );
+    }, JOIN_TIMEOUT_MS);
+
     if (!socket.connected) {
       socket.connect();
       socket.once('connect', () => {
@@ -91,7 +134,7 @@ export function useSocket(
     } else {
       socket.emit('chat:join', { nickname });
     }
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sendMessage = useCallback((text: string) => {
     if (socket.connected) {

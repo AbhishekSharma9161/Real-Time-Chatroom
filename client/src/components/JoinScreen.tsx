@@ -1,6 +1,8 @@
 import { useState, FormEvent } from 'react';
 import { MessageSquare, Zap } from 'lucide-react';
 
+const NICKNAME_KEY = 'chatroom_nickname';
+
 interface JoinScreenProps {
   onJoin: (nickname: string) => void;
   error: string | null;
@@ -8,12 +10,15 @@ interface JoinScreenProps {
 }
 
 export function JoinScreen({ onJoin, error, isConnecting }: JoinScreenProps) {
-  const [nickname, setNickname] = useState('');
+  const [nickname, setNickname] = useState(
+    () => localStorage.getItem(NICKNAME_KEY) ?? '',
+  );
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmed = nickname.trim();
     if (trimmed.length < 1 || trimmed.length > 32) return;
+    localStorage.setItem(NICKNAME_KEY, trimmed);
     onJoin(trimmed);
   }
 
