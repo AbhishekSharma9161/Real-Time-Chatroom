@@ -1,0 +1,43 @@
+# ─── Dependencies ────────────────────────────────────────────────────────────
+node_modules/
+
+# ─── Environment variables (NEVER commit these) ───────────────────────────────
+.env
+.env.local
+.env.*.local
+server/.env
+client/.env
+
+# ─── Build outputs ────────────────────────────────────────────────────────────
+dist/
+build/
+server/dist/
+
+# ─── Prisma ───────────────────────────────────────────────────────────────────
+# Keep migrations/ but ignore generated client (regenerated via prisma generate)
+node_modules/.prisma/
+
+# ─── Logs ────────────────────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ─── OS / Editor ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ─── TypeScript ───────────────────────────────────────────────────────────────
+*.tsbuildinfo
+
+# ─── Vite ────────────────────────────────────────────────────────────────────
+client/.vite/
